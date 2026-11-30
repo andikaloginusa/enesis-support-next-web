@@ -39,7 +39,7 @@ export const SubmitFakturServices = (apiInstance) => {
    * `kode_status` hanya boleh dikirim bersamaan dengan `status`.
    *
    * @param {string} cInvoiceId - c_invoice_id (UUID)
-   * @param {Object} data - { status, kode_status, reason_reject, tanggal_invoice, tanggal_faktur, payment_term }
+   * @param {Object} data - { m_user_id, reason, nomor_invoice, status, kode_status, reason_reject, tanggal_invoice, tanggal_faktur, payment_term }
    */
   const updateInvoice = (cInvoiceId, data) =>
     apiInstance.patch(`support/submit-faktur/update/${cInvoiceId}`, data);

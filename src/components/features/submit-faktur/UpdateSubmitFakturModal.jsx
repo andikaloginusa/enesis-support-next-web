@@ -3,9 +3,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import dayjs from "dayjs";
 import { Alert, DatePicker, Form, Input, Modal, Select, Typography } from "antd";
-import { EditOutlined } from "@ant-design/icons";
+import { CalendarOutlined, EditOutlined } from "@ant-design/icons";
 import { InfoField } from "@/components/ui";
-import { formatDate } from "@/utils/formatters";
 import {
   SUBMIT_FAKTUR_ALL_STATUS_OPTIONS,
   SUBMIT_FAKTUR_PAYMENT_TERM_OPTIONS,
@@ -16,6 +15,16 @@ import {
 const { Text } = Typography;
 
 const DATE_FORMAT = "YYYY-MM-DD";
+const READABLE_DATE_FORMAT = "DD MMMM YYYY";
+
+const formatReadableDate = (value) => {
+  if (!value) return "-";
+  const parsed = dayjs.isDayjs(value) ? value : dayjs(String(value).slice(0, 10));
+  return parsed.isValid() ? parsed.format(READABLE_DATE_FORMAT) : "-";
+};
+
+const isNullOrEmpty = (value) =>
+  value === null || value === undefined || value === "";
 
 /**
  * Normalisasi nilai tanggal dari backend (ISO string / Date) menjadi
@@ -67,9 +76,82 @@ export function UpdateSubmitFakturModal({
 }) {
   const [form] = Form.useForm();
   const [selectedStatus, setSelectedStatus] = useState(null);
+  const watchedPaymentTerm = Form.useWatch("payment_term", form);
   const row = useMemo(() => invoice || {}, [invoice]);
 
   const isReject = isRejectStatus(selectedStatus);
+
+  const disabledFields = useMemo(
+    () => ({
+      nomor_invoice: isNullOrEmpty(row.nomor_invoice),
+      status: isNullOrEmpty(row.kode_status),
+      tanggal_invoice: isNullOrEmpty(row.tanggal_invoice),
+      tanggal_faktur: isNullOrEmpty(row.tanggal_faktur),
+      payment_term: isNullOrEmpty(row.payment_term),
+    }),
+    [row]
+  );
+
+  const baselineDateRaw = row.baseline_date ?? row.base_line_date ?? null;
+
+  const currentPaymentTermMeta = useMemo(
+    () =>
+      SUBMIT_FAKTUR_PAYMENT_TERM_OPTIONS.find(
+        (item) => item.value === row.payment_term
+      ) ?? null,
+    [row.payment_term]
+  );
+
+  const selectedPaymentTermMeta = useMemo(
+    () =>
+      SUBMIT_FAKTUR_PAYMENT_TERM_OPTIONS.find(
+        (item) => item.value === watchedPaymentTerm
+      ) ?? null,
+    [watchedPaymentTerm]
+  );
+
+  const planPaymentDisplay = useMemo(() => {
+    const rawPlan = row.plan_payment_date;
+    if (rawPlan !== undefined && rawPlan !== null && rawPlan !== "") {
+      if (!Number.isNaN(Number(rawPlan))) {
+        return `${Number(rawPlan)} Hari`;
+      }
+      return String(rawPlan);
+    }
+    if (currentPaymentTermMeta) {
+      return `${currentPaymentTermMeta.days} Hari (${currentPaymentTermMeta.value})`;
+    }
+    return "-";
+  }, [row.plan_payment_date, currentPaymentTermMeta]);
+
+  const projectedEstimatedDate = useMemo(() => {
+    if (!baselineDateRaw || !selectedPaymentTermMeta) return null;
+    if (watchedPaymentTerm === (row.payment_term || undefined)) return null;
+    const base = toDayjs(baselineDateRaw);
+    if (!base) return null;
+    return base.add(selectedPaymentTermMeta.days, "day").format(DATE_FORMAT);
+  }, [baselineDateRaw, selectedPaymentTermMeta, watchedPaymentTerm, row.payment_term]);
+
+  const simulatedEstimatedDate = useMemo(() => {
+    const base = toDayjs(baselineDateRaw);
+    if (!base || !selectedPaymentTermMeta) {
+      return row.estimated_date ? formatReadableDate(row.estimated_date) : "-";
+    }
+    return base
+      .add(selectedPaymentTermMeta.days, "day")
+      .format(READABLE_DATE_FORMAT);
+  }, [baselineDateRaw, selectedPaymentTermMeta, row.estimated_date]);
+
+  const simulationExtraText = useMemo(() => {
+    const base = toDayjs(baselineDateRaw);
+    if (!base) {
+      return "Baseline date belum tersedia untuk menghitung simulasi.";
+    }
+    if (!selectedPaymentTermMeta) {
+      return "Pilih Payment Term untuk melihat simulasi tanggal bayar.";
+    }
+    return `${base.format(READABLE_DATE_FORMAT)} + ${selectedPaymentTermMeta.days} hari (${selectedPaymentTermMeta.value})`;
+  }, [baselineDateRaw, selectedPaymentTermMeta]);
 
   useEffect(() => {
     // Form hanya terhubung saat modal terbuka (`destroyOnHidden`), jadi form
@@ -83,6 +165,7 @@ export function UpdateSubmitFakturModal({
     setSelectedStatus(currentStatus);
     form.resetFields();
     form.setFieldsValue({
+      nomor_invoice: row.nomor_invoice || "",
       status: currentStatus,
       reason_reject: row.reason || undefined,
       tanggal_invoice: toDayjs(row.tanggal_invoice),
@@ -113,6 +196,7 @@ export function UpdateSubmitFakturModal({
   // berubah yang dikirim ke backend.
   const initialValues = useMemo(
     () => ({
+      nomor_invoice: (row.nomor_invoice || "").trim(),
       kode_status: row.kode_status || "",
       tanggal_invoice: toDateString(row.tanggal_invoice),
       tanggal_faktur: toDateString(row.tanggal_faktur),
@@ -126,9 +210,20 @@ export function UpdateSubmitFakturModal({
       const values = await form.validateFields();
       const payload = {};
 
+      const trimmedInvoiceNumber = values.nomor_invoice?.trim() || "";
+      if (
+        !disabledFields.nomor_invoice &&
+        trimmedInvoiceNumber &&
+        trimmedInvoiceNumber !== initialValues.nomor_invoice
+      ) {
+        payload.nomor_invoice = trimmedInvoiceNumber;
+      }
+
       // `kode_status` hanya boleh dikirim bersamaan dengan `status`.
       const statusChanged =
-        Boolean(values.status) && values.status !== initialValues.kode_status;
+        !disabledFields.status &&
+        Boolean(values.status) &&
+        values.status !== initialValues.kode_status;
 
       if (statusChanged) {
         const option = SUBMIT_FAKTUR_ALL_STATUS_OPTIONS.find(
@@ -145,16 +240,25 @@ export function UpdateSubmitFakturModal({
       }
 
       const invoiceDate = toDateString(values.tanggal_invoice);
-      if (invoiceDate && invoiceDate !== initialValues.tanggal_invoice) {
+      if (
+        !disabledFields.tanggal_invoice &&
+        invoiceDate &&
+        invoiceDate !== initialValues.tanggal_invoice
+      ) {
         payload.tanggal_invoice = invoiceDate;
       }
 
       const fakturDate = toDateString(values.tanggal_faktur);
-      if (fakturDate && fakturDate !== initialValues.tanggal_faktur) {
+      if (
+        !disabledFields.tanggal_faktur &&
+        fakturDate &&
+        fakturDate !== initialValues.tanggal_faktur
+      ) {
         payload.tanggal_faktur = fakturDate;
       }
 
       if (
+        !disabledFields.payment_term &&
         values.payment_term &&
         values.payment_term !== initialValues.payment_term
       ) {
@@ -230,13 +334,111 @@ export function UpdateSubmitFakturModal({
             }
             mono
           />
-          <InfoField
-            label="Est. Tanggal Bayar"
-            value={row.estimated_date ? formatDate(row.estimated_date) : "-"}
-          />
+        </div>
+
+        <div className="rounded-xl bg-blue-50/70 border border-blue-200/80 px-4 py-3.5 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-blue-800">
+              <CalendarOutlined className="text-blue-600" />
+              <span>Perhitungan Estimated Date</span>
+            </div>
+            <span className="text-[11px] font-medium text-blue-600 bg-blue-100/80 px-2 py-0.5 rounded-full">
+              Baseline Date + Plan Payment Date
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr_auto_1fr] items-center gap-2">
+            <div className="rounded-lg bg-white border border-blue-100 px-3 py-2">
+              <Text className="block text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                Baseline Date
+              </Text>
+              <Text className="block text-sm font-semibold text-slate-800 mt-0.5">
+                {baselineDateRaw ? formatReadableDate(baselineDateRaw) : "-"}
+              </Text>
+            </div>
+
+            <div className="hidden sm:flex items-center justify-center w-6 h-6 rounded-full bg-blue-100 text-blue-700 font-bold text-sm">
+              +
+            </div>
+
+            <div className="rounded-lg bg-white border border-blue-100 px-3 py-2">
+              <Text className="block text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                Plan Payment Date
+              </Text>
+              <Text className="block text-sm font-semibold text-slate-800 mt-0.5">
+                {planPaymentDisplay}
+              </Text>
+            </div>
+
+            <div className="hidden sm:flex items-center justify-center w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 font-bold text-sm">
+              =
+            </div>
+
+            <div className="rounded-lg bg-emerald-50/80 border border-emerald-200 px-3 py-2">
+              <Text className="block text-[11px] font-semibold uppercase tracking-wide text-emerald-700">
+                Estimated Date
+              </Text>
+              <Text className="block text-sm font-bold text-emerald-800 mt-0.5">
+                {row.estimated_date ? formatReadableDate(row.estimated_date) : "-"}
+              </Text>
+              {projectedEstimatedDate ? (
+                <Text className="block text-[11px] font-medium text-blue-600 mt-0.5">
+                  Estimasi baru: {formatReadableDate(projectedEstimatedDate)}
+                </Text>
+              ) : null}
+            </div>
+          </div>
+
+          <Text className="block text-xs text-slate-500">
+            Estimated Date dihasilkan otomatis dari tanggal{" "}
+            <span className="font-semibold text-slate-700">Baseline Date</span>{" "}
+            ditambah{" "}
+            <span className="font-semibold text-slate-700">
+              Plan Payment Date
+            </span>
+            .
+          </Text>
         </div>
 
         <Form form={form} layout="vertical" requiredMark={false}>
+          <Form.Item
+            name="nomor_invoice"
+            label={
+              <Text className="font-semibold text-slate-700">
+                Nomor Invoice
+              </Text>
+            }
+            rules={
+              disabledFields.nomor_invoice
+                ? []
+                : [
+                    {
+                      required: true,
+                      whitespace: true,
+                      message: "Nomor invoice tidak boleh kosong.",
+                    },
+                  ]
+            }
+            extra={
+              <Text className="text-xs text-slate-400">
+                {disabledFields.nomor_invoice
+                  ? "Nomor invoice kosong (null), input dinonaktifkan."
+                  : "Ubah jika nomor invoice perlu dikoreksi."}
+              </Text>
+            }
+          >
+            <Input
+              size="large"
+              disabled={disabledFields.nomor_invoice}
+              placeholder={
+                disabledFields.nomor_invoice
+                  ? "-"
+                  : "Contoh: LOG/202611/ENS/0003"
+              }
+              className="rounded-lg font-mono"
+            />
+          </Form.Item>
+
           <Form.Item
             name="status"
             label={
@@ -246,8 +448,9 @@ export function UpdateSubmitFakturModal({
             }
             extra={
               <Text className="text-xs text-slate-400">
-                Pilih status baru untuk memperbarui proses. Kosongkan bila
-                hanya ingin mengubah tanggal atau payment term.
+                {disabledFields.status
+                  ? "Status kosong (null), input dinonaktifkan."
+                  : "Pilih status baru untuk memperbarui proses. Kosongkan bila hanya ingin mengubah tanggal atau payment term."}
               </Text>
             }
           >
@@ -255,7 +458,8 @@ export function UpdateSubmitFakturModal({
               size="large"
               allowClear
               showSearch
-              placeholder="Pilih status..."
+              disabled={disabledFields.status}
+              placeholder={disabledFields.status ? "-" : "Pilih status..."}
               className="rounded-lg"
               options={statusOptions}
               onChange={(value) => setSelectedStatus(value ?? null)}
@@ -299,8 +503,9 @@ export function UpdateSubmitFakturModal({
             >
               <DatePicker
                 size="large"
+                disabled={disabledFields.tanggal_invoice}
                 format={DATE_FORMAT}
-                placeholder="YYYY-MM-DD"
+                placeholder={disabledFields.tanggal_invoice ? "-" : "YYYY-MM-DD"}
                 className="w-full rounded-lg"
               />
             </Form.Item>
@@ -315,37 +520,65 @@ export function UpdateSubmitFakturModal({
             >
               <DatePicker
                 size="large"
+                disabled={disabledFields.tanggal_faktur}
                 format={DATE_FORMAT}
-                placeholder="YYYY-MM-DD"
+                placeholder={disabledFields.tanggal_faktur ? "-" : "YYYY-MM-DD"}
                 className="w-full rounded-lg"
               />
             </Form.Item>
           </div>
 
-          <Form.Item
-            name="payment_term"
-            label={
-              <Text className="font-semibold text-slate-700">
-                Payment Term
-              </Text>
-            }
-            extra={
-              <Text className="text-xs text-slate-400">
-                Kode payment term harus valid pada master (Z000 = Cash sampai
-                Z150 = 150 hari).
-              </Text>
-            }
-          >
-            <Select
-              size="large"
-              allowClear
-              showSearch
-              placeholder="Cari payment term..."
-              className="rounded-lg"
-              options={paymentTermOptions}
-              optionFilterProp="label"
-            />
-          </Form.Item>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4">
+            <Form.Item
+              name="payment_term"
+              label={
+                <Text className="font-semibold text-slate-700">
+                  Payment Term
+                </Text>
+              }
+              extra={
+                <Text className="text-xs text-slate-400">
+                  {disabledFields.payment_term
+                    ? "Payment term kosong (null), input dinonaktifkan."
+                    : "Kode payment term harus valid pada master (Z000 = Cash sampai Z150 = 150 hari)."}
+                </Text>
+              }
+            >
+              <Select
+                size="large"
+                allowClear
+                showSearch
+                disabled={disabledFields.payment_term}
+                placeholder={
+                  disabledFields.payment_term ? "-" : "Cari payment term..."
+                }
+                className="rounded-lg"
+                options={paymentTermOptions}
+                optionFilterProp="label"
+              />
+            </Form.Item>
+
+            <Form.Item
+              label={
+                <Text className="font-semibold text-slate-700">
+                  Simulasi estimated_date
+                </Text>
+              }
+              extra={
+                <Text className="text-xs text-slate-400">
+                  {simulationExtraText}
+                </Text>
+              }
+            >
+              <Input
+                size="large"
+                disabled
+                value={simulatedEstimatedDate}
+                placeholder="-"
+                className="rounded-lg font-semibold"
+              />
+            </Form.Item>
+          </div>
         </Form>
       </div>
     </Modal>

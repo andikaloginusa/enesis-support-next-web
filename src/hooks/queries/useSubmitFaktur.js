@@ -5,6 +5,7 @@ import { NOTIF_MESSAGES } from "@/utils/constants";
 import { useNotify, NOTIF_DURATION_MEDIUM } from "@/utils/notify";
 import { useListParams } from "@/hooks/useListParams";
 import { extractApiError } from "@/utils/errorHelpers";
+import { getUserId } from "@/utils/storage";
 
 /**
  * useSubmitFaktur — Custom React Query Hook for the Submit Faktur Support module.
@@ -70,10 +71,10 @@ export const useSubmitFaktur = () => {
   // Mutation: Update a single invoice
   const updateInvoiceMutation = useMutation({
     mutationFn: async ({ c_invoice_id, ...payload }) => {
-      const response = await submitFakturService.updateInvoice(
-        c_invoice_id,
-        payload,
-      );
+      const response = await submitFakturService.updateInvoice(c_invoice_id, {
+        m_user_id: getUserId(),
+        ...payload,
+      });
 
       if (!response?.ok) {
         throw new Error(

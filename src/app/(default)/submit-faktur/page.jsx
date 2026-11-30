@@ -2,15 +2,27 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import dayjs from "dayjs";
-import { Button, DatePicker, Select, Space, Tag, Tooltip } from "antd";
+import {
+  Button,
+  DatePicker,
+  Form,
+  Input,
+  Modal,
+  Select,
+  Space,
+  Tag,
+  Tooltip,
+  Typography,
+} from "antd";
 import {
   EditOutlined,
+  ExclamationCircleOutlined,
   EyeOutlined,
   ReloadOutlined,
   WarningOutlined,
 } from "@ant-design/icons";
 import { useRouter } from "next/navigation";
-import { useConfirm, useDebounce } from "@/hooks";
+import { useDebounce } from "@/hooks";
 import { useNotify } from "@/utils/notify";
 import { useSubmitFaktur } from "@/hooks/queries/useSubmitFaktur";
 import { useTransporterOptions } from "@/hooks/queries/useTransporterOptions";
@@ -181,9 +193,9 @@ const buildColumns = ({ onUpdate, onView }) => [
 // ─────────────────────────────────────────────────────────────────────────────
 
 export default function SubmitFakturPage() {
-  const { confirmAction } = useConfirm();
   const { notifyWarning } = useNotify();
   const router = useRouter();
+  const [confirmForm] = Form.useForm();
 
   const {
     invoiceList,
@@ -238,10 +250,12 @@ export default function SubmitFakturPage() {
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
   const [activeRow, setActiveRow] = useState(null);
   const [updateError, setUpdateError] = useState("");
+  const [pendingPayload, setPendingPayload] = useState(null);
 
   const openUpdateModal = (row) => {
     setActiveRow(row);
     setUpdateError("");
+    setPendingPayload(null);
     setIsUpdateModalOpen(true);
   };
 
@@ -249,13 +263,20 @@ export default function SubmitFakturPage() {
     setIsUpdateModalOpen(false);
     setActiveRow(null);
     setUpdateError("");
+    setPendingPayload(null);
+    confirmForm.resetFields();
+  };
+
+  const closeConfirmModal = () => {
+    setPendingPayload(null);
+    confirmForm.resetFields();
   };
 
   const handleViewDetail = (row) => {
     router.push(`/submit-faktur/${row[SUBMIT_FAKTUR_ID_FIELD]}`);
   };
 
-  const handleUpdateSubmit = async (payload) => {
+  const handleUpdateSubmit = (payload) => {
     if (Object.keys(payload).length === 0) {
       notifyWarning(
         "Tidak Ada Perubahan",
@@ -264,29 +285,28 @@ export default function SubmitFakturPage() {
       return;
     }
 
-    const changedFields = Object.keys(payload).join(", ");
+    confirmForm.resetFields();
+    setPendingPayload(payload);
+  };
 
-    confirmAction({
-      title: "Konfirmasi Update Submit Faktur",
-      description:
-        `Apakah Anda yakin ingin memperbarui invoice ` +
-        `"${activeRow?.nomor_invoice ?? "-"}"? ` +
-        `Field yang diperbarui: ${changedFields}. ` +
-        `Perubahan status akan tercatat pada audit_submit_faktur.`,
-      okText: "Ya, Perbarui",
-      onConfirm: async () => {
-        try {
-          await updateInvoice({
-            [SUBMIT_FAKTUR_ID_FIELD]: activeRow?.[SUBMIT_FAKTUR_ID_FIELD],
-            ...payload,
-          });
-          closeUpdateModal();
-        } catch (error) {
-          // Pesan error asli dari backend ditampilkan di dalam modal.
-          setUpdateError(error?.message || "");
-        }
-      },
-    });
+  const handleConfirmUpdate = async () => {
+    if (!pendingPayload) return;
+
+    try {
+      const values = await confirmForm.validateFields();
+      await updateInvoice({
+        [SUBMIT_FAKTUR_ID_FIELD]: activeRow?.[SUBMIT_FAKTUR_ID_FIELD],
+        ...pendingPayload,
+        reason: values.reason.trim(),
+      });
+      closeUpdateModal();
+    } catch (error) {
+      // Validation error dari form ditangani inline oleh Ant Design.
+      if (error?.errorFields) return;
+      // Pesan error asli dari backend ditampilkan di dalam modal update.
+      setUpdateError(error?.message || "");
+      closeConfirmModal();
+    }
   };
 
   const columns = buildColumns({
@@ -418,6 +438,61 @@ export default function SubmitFakturPage() {
         confirmLoading={isUpdatingInvoice}
         errorDetails={updateError}
       />
+
+      <Modal
+        open={Boolean(pendingPayload)}
+        onOk={handleConfirmUpdate}
+        onCancel={closeConfirmModal}
+        confirmLoading={isUpdatingInvoice}
+        okText="Ya, Perbarui"
+        cancelText="Batal"
+        mask={{ closable: false }}
+        destroyOnHidden
+        title={
+          <div className="flex items-center gap-2 text-slate-800">
+            <ExclamationCircleOutlined className="text-amber-500 text-lg" />
+            <span>Konfirmasi Update Submit Faktur</span>
+          </div>
+        }
+      >
+        <div className="space-y-4 pt-2">
+          <Typography.Text className="block text-sm text-slate-600">
+            Apakah Anda yakin ingin memperbarui invoice{" "}
+            <span className="font-semibold text-slate-800">
+              &ldquo;{activeRow?.nomor_invoice ?? "-"}&rdquo;
+            </span>
+            ? Field yang diperbarui:{" "}
+            <span className="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">
+              {pendingPayload ? Object.keys(pendingPayload).join(", ") : "-"}
+            </span>
+            .
+          </Typography.Text>
+
+          <Form form={confirmForm} layout="vertical" requiredMark={false}>
+            <Form.Item
+              name="reason"
+              label={
+                <Typography.Text className="font-semibold text-slate-700">
+                  Masukkan nomor wo
+                </Typography.Text>
+              }
+              rules={[
+                {
+                  required: true,
+                  whitespace: true,
+                  message: "Nomor WO wajib diisi.",
+                },
+              ]}
+            >
+              <Input
+                size="large"
+                placeholder="contoh WO/IT BUSINESS APPLICATION/26/0057830"
+                className="rounded-lg font-mono"
+              />
+            </Form.Item>
+          </Form>
+        </div>
+      </Modal>
     </>
   );
 }
