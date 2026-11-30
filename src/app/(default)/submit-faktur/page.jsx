@@ -457,9 +457,9 @@ export default function SubmitFakturPage() {
       >
         <div className="space-y-4 pt-2">
           <Typography.Text className="block text-sm text-slate-600">
-            Apakah Anda yakin ingin memperbarui invoice{" "}
+            Apakah Anda yakin ingin memperbarui Nomor Dokumen {" "}
             <span className="font-semibold text-slate-800">
-              &ldquo;{activeRow?.nomor_invoice ?? "-"}&rdquo;
+              &ldquo;{activeRow?.documentno ?? "-"}&rdquo;
             </span>
             ? Field yang diperbarui:{" "}
             <span className="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">
