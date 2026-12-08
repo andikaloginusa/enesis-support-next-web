@@ -54,6 +54,10 @@ const UPLOAD_MENTAH_TEMPLATE_URL =
 const UPDATE_GL_ACCOUNT_TEMPLATE_URL =
   "/templates/proposal/proposal-from-sap/template_update_gl_account.xlsx";
 
+/** Template Excel untuk Upload Update Amount Proposal From SAP */
+const UPDATE_AMOUNT_TEMPLATE_URL =
+  "/templates/proposal/proposal-from-sap/template_update_amount_sap.xlsx";
+
 // ─────────────────────────────────────────────────────────────────────────────
 //  Column Definitions
 // ─────────────────────────────────────────────────────────────────────────────
@@ -495,6 +499,7 @@ export default function ProposalFromSapPage() {
         onUpload={uploadProposalSapAmount}
         isUploading={isUploadingProposalSapAmount}
         result={uploadProposalSapAmountResult}
+        templateUrl={UPDATE_AMOUNT_TEMPLATE_URL}
       />
 
       {/* Upload Update Brand Proposal From SAP */}
