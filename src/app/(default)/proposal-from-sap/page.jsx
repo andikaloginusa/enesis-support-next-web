@@ -12,6 +12,7 @@ import {
   TagsOutlined,
   FileExcelOutlined,
   AccountBookOutlined,
+  CalendarOutlined,
 } from "@ant-design/icons";
 import { useProposalFromSap, useDebounce } from "@/hooks";
 import {
@@ -57,6 +58,10 @@ const UPDATE_GL_ACCOUNT_TEMPLATE_URL =
 /** Template Excel untuk Upload Update Amount Proposal From SAP */
 const UPDATE_AMOUNT_TEMPLATE_URL =
   "/templates/proposal/proposal-from-sap/template_update_amount_sap.xlsx";
+
+/** Template Excel untuk Upload Update End Date Proposal From SAP */
+const UPDATE_END_DATE_TEMPLATE_URL =
+  "/templates/proposal/proposal-from-sap/template_proposal_end_date.xlsx";
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Column Definitions
@@ -278,6 +283,9 @@ export default function ProposalFromSapPage() {
     uploadProposalSapGlAccount,
     isUploadingProposalSapGlAccount,
     uploadProposalSapGlAccountResult,
+    uploadProposalSapEndDate,
+    isUploadingProposalSapEndDate,
+    uploadProposalSapEndDateResult,
   } = useProposalFromSap();
 
   // ── Search State ──
@@ -299,6 +307,7 @@ export default function ProposalFromSapPage() {
   const [sapAmountModalOpen, setSapAmountModalOpen] = useState(false);
   const [sapBrandModalOpen, setSapBrandModalOpen] = useState(false);
   const [sapGlAccountModalOpen, setSapGlAccountModalOpen] = useState(false);
+  const [sapEndDateModalOpen, setSapEndDateModalOpen] = useState(false);
   const [cekSapModalOpen, setCekSapModalOpen] = useState(false);
   const [cekSapKode, setCekSapKode] = useState("");
   const [detailOpen, setDetailOpen] = useState(false);
@@ -442,6 +451,15 @@ export default function ProposalFromSapPage() {
             >
               Update GL Account
             </Button>
+
+            <Button
+              icon={<CalendarOutlined />}
+              onClick={() => setSapEndDateModalOpen(true)}
+              loading={isUploadingProposalSapEndDate}
+              className="h-9 px-4 rounded-lg border-indigo-200 text-indigo-600 hover:text-white hover:border-indigo-500 hover:bg-indigo-500 font-medium text-sm flex items-center gap-1.5 transition-all"
+            >
+              Update End Date
+            </Button>
             <span className="self-center w-px h-5 mx-1 bg-slate-200" />
 
             <Button
@@ -522,6 +540,17 @@ export default function ProposalFromSapPage() {
         isUploading={isUploadingProposalSapGlAccount}
         result={uploadProposalSapGlAccountResult}
         templateUrl={UPDATE_GL_ACCOUNT_TEMPLATE_URL}
+      />
+
+      {/* Upload Update End Date Proposal From SAP */}
+      <UploadProposalSapModal
+        open={sapEndDateModalOpen}
+        onClose={() => setSapEndDateModalOpen(false)}
+        variant="end_date"
+        onUpload={uploadProposalSapEndDate}
+        isUploading={isUploadingProposalSapEndDate}
+        result={uploadProposalSapEndDateResult}
+        templateUrl={UPDATE_END_DATE_TEMPLATE_URL}
       />
 
       {/* Cek Budget Proposal — dari toolbar */}

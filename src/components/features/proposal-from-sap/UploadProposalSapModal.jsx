@@ -107,6 +107,24 @@ const VARIANT_CONFIG = {
     fileHoverBorder: "hover:border-cyan-400",
     fileBg: "bg-cyan-50/40",
   },
+  end_date: {
+    title: "Upload Update End Date Proposal From SAP",
+    subtitle: "Update End Date",
+    description:
+      "Upload file Excel untuk mengupdate End Date pada data proposal dari SAP.",
+    reasonPrefix: "UPD-ENDDATE",
+    reasonGenerator: () => generateReasonCode("UPD-ENDDATE"),
+    reasonExample: "UPD-ENDDATE-202612170930",
+    headerBg: "from-indigo-600 to-indigo-700",
+    btnType: "primary",
+    btnColor: "#4f46e5",
+    badgeBg: "bg-indigo-50",
+    badgeBorder: "border-indigo-200",
+    badgeText: "text-indigo-600",
+    fileBorder: "border-indigo-200",
+    fileHoverBorder: "hover:border-indigo-400",
+    fileBg: "bg-indigo-50/40",
+  },
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -237,11 +255,12 @@ function UploadResultPanel({ result, variant }) {
  * - "amount"     : Upload Proposal From SAP — Amount
  * - "brand"      : Upload Update Brand Proposal From SAP
  * - "gl_account" : Upload Update GL Account Proposal From SAP
+ * - "end_date"   : Upload Update End Date Proposal From SAP
  *
  * @param {Object}   props
  * @param {boolean}  props.open
  * @param {Function} props.onClose
- * @param {"klaim"|"import"|"amount"|"brand"|"gl_account"} props.variant
+ * @param {"klaim"|"import"|"amount"|"brand"|"gl_account"|"end_date"} props.variant
  * @param {Function} props.onUpload   - Mutation: ({ excel, kode_proses }) => Promise
  * @param {boolean}  props.isUploading
  * @param {Object}   [props.result]    - Mutation result data

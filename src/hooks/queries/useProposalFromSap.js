@@ -248,6 +248,34 @@ export const useProposalFromSap = () => {
     },
   });
 
+  // Mutation: Upload Update End Date Proposal From SAP
+  const uploadProposalSapEndDateMutation = useMutation({
+    mutationFn: async ({ excel, kode_proses }) => {
+      const response = await proposalService.uploadProposalSapEndDate({
+        m_user_id: getUserId(),
+        excel,
+        kode_proses,
+      });
+      assertApiSuccess(response, NOTIF_MESSAGES.UPLOAD_PROPOSAL_SAP_END_DATE_ERROR);
+      return response.data;
+    },
+    onSuccess: (res) => {
+      notifySuccess(
+        NOTIF_MESSAGES.UPLOAD_PROPOSAL_SAP_END_DATE_SUCCESS,
+        res?.message || NOTIF_MESSAGES.UPLOAD_PROPOSAL_SAP_END_DATE_SUCCESS,
+        NOTIF_DURATION_LONG,
+      );
+      queryClient.invalidateQueries({ queryKey: queryKeys.proposalFromSap.all() });
+    },
+    onError: (err) => {
+      notifyError(
+        NOTIF_MESSAGES.UPLOAD_PROPOSAL_SAP_END_DATE_ERROR,
+        err.message || NOTIF_MESSAGES.UPLOAD_PROPOSAL_SAP_END_DATE_ERROR,
+        NOTIF_DURATION_LONG,
+      );
+    },
+  });
+
   return {
     // List Query
     sapList: listData?.rows || [],
@@ -285,6 +313,11 @@ export const useProposalFromSap = () => {
     uploadProposalSapGlAccount: uploadProposalSapGlAccountMutation.mutateAsync,
     isUploadingProposalSapGlAccount: uploadProposalSapGlAccountMutation.isPending,
     uploadProposalSapGlAccountResult: uploadProposalSapGlAccountMutation.data,
+
+    // Mutation: Upload Update End Date Proposal From SAP
+    uploadProposalSapEndDate: uploadProposalSapEndDateMutation.mutateAsync,
+    isUploadingProposalSapEndDate: uploadProposalSapEndDateMutation.isPending,
+    uploadProposalSapEndDateResult: uploadProposalSapEndDateMutation.data,
   };
 };
 
