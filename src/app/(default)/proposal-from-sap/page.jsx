@@ -61,7 +61,7 @@ const UPDATE_AMOUNT_TEMPLATE_URL =
 
 /** Template Excel untuk Upload Update End Date Proposal From SAP */
 const UPDATE_END_DATE_TEMPLATE_URL =
-  "/templates/proposal/proposal-from-sap/template_proposal_end_date_new.xlsx";
+  "/templates/proposal/proposal-from-sap/template_proposal_end_date.xlsx";
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Column Definitions
