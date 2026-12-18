@@ -205,7 +205,7 @@ export const ProposalSupportServices = (apiInstance) => {
 
   /**
    * Upload Update End Date Proposal From SAP.
-   * PUT /support/proposal/upload/update-proposal-from-sap/end_date
+   * PUT /support/proposal/upload/update-proposal-from-sap/end_date-claim
    *
    * @param {Object} payload - { m_user_id, excel: File, kode_proses }
    */
@@ -216,7 +216,7 @@ export const ProposalSupportServices = (apiInstance) => {
     formData.append("excel", excel);
     return authFetch(
       "PUT",
-      "support/proposal/upload/update-proposal-from-sap/end_date",
+      "support/proposal/upload/update-proposal-from-sap/end_date-claim",
       { body: formData },
     );
   };
