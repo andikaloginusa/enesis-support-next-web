@@ -114,7 +114,7 @@ const VARIANT_CONFIG = {
       "Upload file Excel untuk mengupdate End Date pada data proposal dari SAP.",
     reasonPrefix: "UPD-ENDDATE",
     reasonGenerator: () => generateReasonCode("UPD-ENDDATE"),
-    reasonExample: "UPD-ENDDATE-202612170930",
+    reasonExample: "NOMOR WO",
     headerBg: "from-indigo-600 to-indigo-700",
     btnType: "primary",
     btnColor: "#4f46e5",
